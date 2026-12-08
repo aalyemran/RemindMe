@@ -1,0 +1,6 @@
+node_modules/
+dist/
+installer/
+# Microsoft packaging tools copied by scripts/build-store.js (not ours to publish)
+build/windows-kits/
+*.log

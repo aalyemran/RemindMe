@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>RemindMe</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="../assets/icon.png" alt=""> RemindMe</div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="tasks" data-i18n="tabTasks"></button>
+      <button class="tab" data-tab="report" data-i18n="tabReport"></button>
+      <button class="tab" data-tab="settings" data-i18n="tabSettings"></button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Tasks -->
+    <section id="tab-tasks" class="tab-page active">
+      <div class="layout">
+        <form id="task-form" class="card">
+          <h2 id="form-title"></h2>
+          <input type="hidden" id="task-id">
+          <label><span data-i18n="title"></span>
+            <input id="title" required maxlength="200" data-i18n-ph="titlePh">
+          </label>
+          <label><span data-i18n="details"></span>
+            <textarea id="details" rows="4" data-i18n-ph="detailsPh"></textarea>
+          </label>
+          <div class="row">
+            <label><span data-i18n="date"></span><input type="date" id="date" required></label>
+            <label><span data-i18n="time"></span><input type="time" id="time" required></label>
+          </div>
+          <div class="row">
+            <label><span data-i18n="repeat"></span>
+              <select id="repeat">
+                <option value="none" data-i18n="repeat_none"></option>
+                <option value="daily" data-i18n="repeat_daily"></option>
+                <option value="weekly" data-i18n="repeat_weekly"></option>
+                <option value="monthly" data-i18n="repeat_monthly"></option>
+              </select>
+            </label>
+            <label id="priority-wrap" class="hidden"><span data-i18n="priority"></span>
+              <select id="priority">
+                <option value="low" data-i18n="priority_low"></option>
+                <option value="normal" selected data-i18n="priority_normal"></option>
+                <option value="high" data-i18n="priority_high"></option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="fullscreen"> <span data-i18n="fullscreen"></span></label>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="save-btn"></button>
+            <button type="button" class="btn hidden" id="cancel-edit" data-i18n="cancelEdit"></button>
+          </div>
+          <p id="form-msg" class="msg"></p>
+        </form>
+
+        <div class="card list-card">
+          <div class="list-head">
+            <h2 data-i18n="upcoming"></h2>
+            <span id="pending-count" class="pill"></span>
+          </div>
+          <ul id="task-list" class="task-list"></ul>
+          <p id="empty-list" class="empty hidden" data-i18n="emptyList"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Report -->
+    <section id="tab-report" class="tab-page">
+      <div class="card">
+        <h2 data-i18n="reportTitle"></h2>
+        <div class="row filters">
+          <label><span data-i18n="from"></span><input type="date" id="from"></label>
+          <label><span data-i18n="to"></span><input type="date" id="to"></label>
+          <div class="quick">
+            <button class="btn small" data-range="today" data-i18n="rangeToday"></button>
+            <button class="btn small" data-range="week" data-i18n="rangeWeek"></button>
+            <button class="btn small" data-range="month" data-i18n="rangeMonth"></button>
+            <button class="btn small" data-range="all" data-i18n="rangeAll"></button>
+          </div>
+        </div>
+        <div class="summary">
+          <div class="stat"><span id="stat-count">0</span><small data-i18n="statDone"></small></div>
+          <div class="stat"><span id="stat-overdue">0</span><small data-i18n="statOverdue"></small></div>
+          <div class="stat"><span id="stat-pending">0</span><small data-i18n="statPending"></small></div>
+          <button class="btn primary" id="export-btn" data-i18n="export"></button>
+        </div>
+        <p id="report-msg" class="msg"></p>
+        <div class="table-wrap">
+          <table id="report-table">
+            <thead><tr id="report-head"></tr></thead>
+            <tbody id="report-body"></tbody>
+          </table>
+          <p id="empty-report" class="empty hidden" data-i18n="emptyReport"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="tab-settings" class="tab-page">
+      <div class="card narrow">
+        <h2 data-i18n="settingsTitle"></h2>
+        <label class="inline"><span data-i18n="language"></span>
+          <select id="set-language">
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="set-priority"> <span data-i18n="setPriority"></span></label>
+        <label class="check" id="autostart-wrap"><input type="checkbox" id="set-autostart"> <span data-i18n="setAutostart"></span></label>
+        <p class="hint hidden" id="store-autostart" data-i18n="storeAutostart"></p>
+        <p class="hint" data-i18n="trayHint"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

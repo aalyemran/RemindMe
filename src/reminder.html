@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>RemindMe</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    html, body { height: 100%; }
+    body {
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      background: #fff; border: 2px solid var(--primary); -webkit-app-region: drag;
+    }
+    body.full { background: linear-gradient(160deg, #0b1f44, #0d6efd); color: #fff; border: none; }
+    .box { width: 100%; max-width: 760px; padding: 18px 22px; text-align: center; }
+    .label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+    .label img { width: 20px; height: 20px; }
+    h1 { font-size: 20px; margin: 8px 0 6px; word-break: break-word; }
+    .details { color: var(--muted); white-space: pre-wrap; word-break: break-word; max-height: 70px; overflow: auto; margin-bottom: 6px; font-size: 14px; }
+    .time { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; -webkit-app-region: no-drag; }
+    .btns .btn { -webkit-app-region: no-drag; }
+    select { -webkit-app-region: no-drag; padding: 6px 8px; }
+
+    body.full .label, body.full .details, body.full .time { color: #dbe6ff; }
+    body.full .label { font-size: 20px; }
+    body.full .label img { width: 40px; height: 40px; }
+    body.full h1 { font-size: 52px; margin: 24px 0 16px; }
+    body.full .details { font-size: 22px; max-height: 40vh; margin-bottom: 16px; }
+    body.full .time { font-size: 20px; margin-bottom: 36px; }
+    body.full .btn { font-size: 20px; padding: 12px 26px; border-radius: 12px; }
+    body.full select { font-size: 18px; padding: 10px; }
+    body.full .btn.primary { background: #198754; border-color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="label"><img src="../assets/icon.png" alt=""> <span data-i18n="reminder"></span></div>
+    <h1 id="title"></h1>
+    <div id="details" class="details"></div>
+    <div id="time" class="time"></div>
+    <div class="btns">
+      <button class="btn primary" id="done" data-i18n="markDone"></button>
+      <select id="minutes">
+        <option value="5" data-i18n="min5"></option>
+        <option value="10" selected data-i18n="min10"></option>
+        <option value="30" data-i18n="min30"></option>
+      </select>
+      <button class="btn" id="snooze" data-i18n="snooze"></button>
+      <button class="btn" id="dismiss" data-i18n="dismiss"></button>
+    </div>
+  </div>
+  <script src="i18n.js"></script>
+  <script src="reminder.js"></script>
+</body>
+</html>

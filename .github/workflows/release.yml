@@ -1,0 +1,79 @@
+# Builds the Windows installer and publishes a GitHub release.
+# Trigger: push a tag like v1.0.0 (must match "version" in package.json).
+#
+# Code signing (SignPath Foundation) switches on automatically once these are set in
+# GitHub → Settings → Secrets and variables → Actions:
+#   secret   SIGNPATH_API_TOKEN
+#   variable SIGNPATH_ORGANIZATION_ID
+#   variable SIGNPATH_PROJECT_SLUG
+#   variable SIGNPATH_SIGNING_POLICY_SLUG
+# Until then the release contains the unsigned installer.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # create the release
+  actions: read     # SignPath reads the uploaded artifact
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check tag matches package.json version
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $v"; exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Build installer
+        run: npm run dist
+
+      - name: Upload unsigned installer
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist/RemindMe-Setup.exe
+          if-no-files-found: error
+
+      - name: Sign with SignPath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # each release waits for manual approval in SignPath (up to 24 h)
+          wait-for-completion-timeout-in-seconds: 86400
+          output-artifact-directory: signed
+
+      - name: Create GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f signed/RemindMe-Setup.exe ]; then
+            file=signed/RemindMe-Setup.exe; note="Signed installer."
+          else
+            file=dist/RemindMe-Setup.exe; note="Unsigned installer: Windows may show a SmartScreen warning (More info → Run anyway)."
+          fi
+          gh release create "$GITHUB_REF_NAME" "$file" \
+            --title "RemindMe $GITHUB_REF_NAME" \
+            --notes "Download **RemindMe-Setup.exe** below and run it. $note"

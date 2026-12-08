@@ -1,0 +1,50 @@
+{
+  "name": "remindme",
+  "productName": "RemindMe",
+  "version": "1.0.0",
+  "description": "RemindMe - simple task reminders / تطبيق تذكير بسيط بالمهام",
+  "main": "src/main.js",
+  "author": "RemindMe contributors",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "dist:store": "node scripts/build-store.js"
+  },
+  "build": {
+    "appId": "com.remindme.app",
+    "productName": "RemindMe",
+    "copyright": "Copyright © 2026 RemindMe contributors",
+    "toolsets": { "winCodeSign": "1.1.0" },
+    "directories": { "output": "dist" },
+    "files": ["src/**/*", "assets/**/*", "package.json"],
+    "win": { "target": "nsis", "icon": "assets/icon.png" },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "RemindMe",
+      "runAfterFinish": true,
+      "artifactName": "RemindMe-Setup.${ext}"
+    },
+    "appx": {
+      "identityName": "REPLACE.WITH.IdentityName",
+      "publisher": "CN=REPLACE-WITH-PUBLISHER-ID",
+      "publisherDisplayName": "REPLACE WITH Publisher display name",
+      "applicationId": "RemindMe",
+      "displayName": "RemindMe",
+      "backgroundColor": "transparent",
+      "languages": ["en-US", "ar-SA"],
+      "addAutoLaunchExtension": true,
+      "showNameOnTiles": false
+    }
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}
