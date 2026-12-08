@@ -22,7 +22,7 @@ if (!fs.existsSync(path.join(kitDir, 'makeappx.exe'))) {
   let src = findCachedKit();
   if (!src) {
     // first run: let electron-builder download the tools (this attempt fails at the packaging step)
-    try { execSync('npx electron-builder --win appx', { cwd: root, stdio: 'ignore' }); } catch (_) {}
+    try { execSync('npx electron-builder --win appx --publish never', { cwd: root, stdio: 'ignore' }); } catch (_) {}
     src = findCachedKit();
   }
   if (!src) { console.error('Could not find the Windows packaging tools.'); process.exit(1); }
@@ -33,7 +33,7 @@ if (!fs.existsSync(path.join(kitDir, 'makeappx.exe'))) {
   console.log('Copied Windows packaging tools to', kitDir);
 }
 
-execSync('npx electron-builder --win appx', {
+execSync('npx electron-builder --win appx --publish never', {
   cwd: root,
   stdio: 'inherit',
   env: { ...process.env, ELECTRON_BUILDER_WINDOWS_KITS_PATH: kitDir },
