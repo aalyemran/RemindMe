@@ -36,6 +36,8 @@
       // reminder window
       reminder: 'تذكير', markDone: '✓ تم الإنجاز', snooze: 'تأجيل', dismiss: 'إغلاق',
       min5: '5 دقائق', min10: '10 دقائق', min30: '30 دقيقة', snoozeFor: 'مدة التأجيل',
+      hour1: 'ساعة', hour2: 'ساعتان', hour3: '3 ساعات', hour4: '4 ساعات', hour5: '5 ساعات', hour6: '6 ساعات',
+      tomorrow: (time) => `غداً ${time}`,
       repeats: 'يتكرر: ',
       // main process
       trayOpen: 'فتح RemindMe', trayQuit: 'خروج', reminderWinTitle: 'RemindMe - تذكير',
@@ -79,6 +81,8 @@
       trayHint: 'Closing the window keeps the app running next to the clock so your reminders still arrive. To quit completely, right-click the icon and choose "Quit".',
       reminder: 'Reminder', markDone: '✓ Done', snooze: 'Snooze', dismiss: 'Close',
       min5: '5 minutes', min10: '10 minutes', min30: '30 minutes', snoozeFor: 'Snooze for',
+      hour1: '1 hour', hour2: '2 hours', hour3: '3 hours', hour4: '4 hours', hour5: '5 hours', hour6: '6 hours',
+      tomorrow: (time) => `Tomorrow at ${time}`,
       repeats: 'Repeats: ',
       trayOpen: 'Open RemindMe', trayQuit: 'Quit', reminderWinTitle: 'RemindMe - Reminder',
       exportDialog: 'Export report to Excel', exportFileName: 'Report',

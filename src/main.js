@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, screen, shell, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -7,6 +7,9 @@ const { STRINGS } = require('./i18n');
 
 const APP_NAME = 'RemindMe';
 const ICON = path.join(__dirname, '..', 'assets', 'icon.png');
+// Multi-size .ico so Windows picks a sharp tray icon at every display scale. Windows loads it
+// straight from disk, so the packaged app keeps it outside app.asar (see "asarUnpack").
+const TRAY_ICON = path.join(__dirname, '..', 'assets', 'tray.ico').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
 const CHECK_EVERY_MS = 10 * 1000;
 // Microsoft Store (MSIX) builds: Windows manages auto-start through the package's StartupTask.
 const IS_STORE = !!process.windowsStore;
@@ -31,14 +34,22 @@ try {
 if (CHROMIUM_LANG[startupLanguage]) app.commandLine.appendSwitch('lang', CHROMIUM_LANG[startupLanguage]);
 
 function loadDb() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(dataFile(), 'utf8'));
-    db = {
-      tasks: raw.tasks || [],
-      log: raw.log || [],
-      settings: { ...db.settings, ...(raw.settings || {}) },
-    };
-  } catch (_) { /* first run */ }
+  let text = null;
+  try { text = fs.readFileSync(dataFile(), 'utf8'); } catch (_) { /* first run */ }
+  if (text != null) {
+    try {
+      const raw = JSON.parse(text);
+      db = {
+        tasks: raw.tasks || [],
+        log: raw.log || [],
+        settings: { ...db.settings, ...(raw.settings || {}) },
+      };
+    } catch (_) {
+      // Damaged file: keep a copy so the next save doesn't wipe the user's tasks for good.
+      const backup = dataFile().replace(/\.json$/, `-damaged-${Date.now()}.json`);
+      try { fs.copyFileSync(dataFile(), backup); } catch (_) { /* ignore */ }
+    }
+  }
   if (!STRINGS[db.settings.language]) {
     db.settings.language = app.getLocale().toLowerCase().startsWith('ar') ? 'ar' : 'en';
   }
@@ -54,11 +65,19 @@ function saveDb() {
 }
 
 // ---------- Repeat helpers ----------
-function addInterval(date, repeat) {
+// dayOfMonth: the day a monthly task was set for, so the 31st becomes 28/29 Feb and then 31 Mar again
+// (plain setMonth would turn 31 Jan into 3 Mar and drift for good).
+function addInterval(date, repeat, dayOfMonth) {
   const d = new Date(date);
   if (repeat === 'daily') d.setDate(d.getDate() + 1);
   else if (repeat === 'weekly') d.setDate(d.getDate() + 7);
-  else if (repeat === 'monthly') d.setMonth(d.getMonth() + 1);
+  else if (repeat === 'monthly') {
+    const day = dayOfMonth || d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + 1);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, lastDay));
+  }
   return d;
 }
 
@@ -66,7 +85,7 @@ function addInterval(date, repeat) {
 function nextOccurrence(task) {
   let d = new Date(task.remindAt);
   const now = Date.now();
-  do { d = addInterval(d, task.repeat); } while (d.getTime() <= now);
+  do { d = addInterval(d, task.repeat, task.monthDay); } while (d.getTime() <= now);
   return d.toISOString();
 }
 
@@ -99,10 +118,21 @@ function markDone(id) {
   saveDb();
 }
 
+// Tomorrow at the task's own time of day (a 09:00 task snoozed at 09:05 comes back tomorrow at 09:00).
+function tomorrowAt(task) {
+  const at = new Date(task.remindAt);
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(at.getHours(), at.getMinutes(), 0, 0);
+  return d;
+}
+
 function snooze(id, minutes) {
   const t = findTask(id);
   if (!t) return;
-  t.snoozeUntil = new Date(Date.now() + minutes * 60000).toISOString();
+  const until = minutes === 'tomorrow' ? tomorrowAt(t) : new Date(Date.now() + Number(minutes) * 60000);
+  if (isNaN(until)) return;
+  t.snoozeUntil = until.toISOString();
   t.notified = false;
   saveDb();
 }
@@ -138,7 +168,7 @@ function checkReminders() {
 
 function showReminder(task) {
   const existing = reminderWindows.get(task.id);
-  if (existing && !existing.isDestroyed()) existing.close();
+  if (existing && !existing.isDestroyed()) existing.destroy();
 
   const opts = {
     icon: ICON,
@@ -151,24 +181,37 @@ function showReminder(task) {
   };
 
   let win;
+  let slot = null; // popup position, see below
   if (task.fullscreen) {
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     win = new BrowserWindow({ ...opts, ...display.bounds, fullscreen: true, frame: false, kiosk: false });
   } else {
     const { workArea } = screen.getPrimaryDisplay();
-    const w = 440, h = 300;
+    const w = 440, h = 300, gap = 12;
+    // Several reminders at once (e.g. missed while the PC was off): stack them upwards,
+    // then start a new column, instead of drawing them all on the same spot.
+    const used = new Set([...reminderWindows.values()]
+      .filter((rw) => !rw.isDestroyed() && rw._slot != null).map((rw) => rw._slot));
+    slot = 0;
+    while (used.has(slot)) slot++;
+    const perColumn = Math.max(1, Math.floor((workArea.height - 16) / (h + gap)));
+    const col = Math.floor(slot / perColumn) % Math.max(1, Math.floor((workArea.width - 16) / (w + gap)));
+    const row = slot % perColumn;
+    const xOff = 16 + col * (w + gap);
     win = new BrowserWindow({
       ...opts, width: w, height: h,
       // bottom-left for Arabic (RTL), bottom-right for English
-      x: S().dir === 'rtl' ? workArea.x + 16 : workArea.x + workArea.width - w - 16,
-      y: workArea.y + workArea.height - h - 16,
+      x: S().dir === 'rtl' ? workArea.x + xOff : workArea.x + workArea.width - w - xOff,
+      y: workArea.y + workArea.height - h - 16 - row * (h + gap),
       resizable: false, minimizable: false, maximizable: false, frame: false,
     });
   }
+  win._slot = slot;
   win.setAlwaysOnTop(true, 'screen-saver');
   win.loadFile(path.join(__dirname, 'reminder.html'), { query: { id: task.id } });
   win.once('ready-to-show', () => { win.show(); win.focus(); win.flashFrame(true); });
-  win.on('closed', () => reminderWindows.delete(task.id));
+  // only forget this window if a newer one for the same task hasn't replaced it
+  win.on('closed', () => { if (reminderWindows.get(task.id) === win) reminderWindows.delete(task.id); });
   reminderWindows.set(task.id, win);
 }
 
@@ -198,11 +241,17 @@ function showMain() {
 }
 
 function createTray() {
-  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
+  const image = fs.existsSync(TRAY_ICON) ? TRAY_ICON : nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
+  tray = new Tray(image);
   tray.setToolTip(APP_NAME);
   tray.on('click', showMain);
   tray.on('double-click', showMain);
   updateTrayMenu();
+}
+
+function destroyTray() {
+  if (tray && !tray.isDestroyed()) tray.destroy();
+  tray = null;
 }
 
 function updateTrayMenu() {
@@ -303,18 +352,24 @@ function registerIpc() {
   ipcMain.handle('get-data', () => ({ ...db, isStore: IS_STORE }));
 
   ipcMain.handle('save-task', (_e, input) => {
-    const remindAt = new Date(input.remindAt).toISOString();
+    const when = new Date(input.remindAt);
+    if (!input.title || isNaN(when)) return null;
+    const remindAt = when.toISOString();
+    const monthDay = when.getDate();
     if (input.id) {
       const t = findTask(input.id);
       if (!t) return null;
       Object.assign(t, {
-        title: input.title, details: input.details, remindAt, repeat: input.repeat,
-        fullscreen: !!input.fullscreen, priority: input.priority || 'normal',
+        title: input.title, details: input.details, remindAt, monthDay, repeat: input.repeat || 'none',
+        fullscreen: !!input.fullscreen,
+        // priority field hidden in Settings: keep what the task had
+        priority: input.priority || t.priority || 'normal',
         notified: false, snoozeUntil: null,
       });
+      closeReminder(t.id); // its time changed; checkReminders shows it again if still due
     } else {
       db.tasks.push({
-        id: crypto.randomUUID(), title: input.title, details: input.details, remindAt,
+        id: crypto.randomUUID(), title: input.title, details: input.details, remindAt, monthDay,
         repeat: input.repeat || 'none', fullscreen: !!input.fullscreen, priority: input.priority || 'normal',
         status: 'pending', notified: false, snoozeUntil: null, createdAt: new Date().toISOString(),
       });
@@ -343,6 +398,7 @@ function registerIpc() {
       // restart so Chromium's built-in controls switch language too
       app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') });
       quitting = true;
+      destroyTray(); // app.exit skips the normal cleanup, which would leave a ghost tray icon
       app.exit(0);
       return;
     }
@@ -372,10 +428,13 @@ if (!app.requestSingleInstanceLock()) {
     applyAutoStart();
     checkReminders();
     setInterval(checkReminders, CHECK_EVERY_MS);
+    powerMonitor.on('resume', checkReminders);
+    powerMonitor.on('unlock-screen', checkReminders);
   });
 
   app.on('before-quit', () => { quitting = true; });
+  app.on('will-quit', destroyTray);
   app.on('window-all-closed', () => { /* keep running in tray */ });
 }
 
-module.exports = { writeExcel, markDone, getDb: () => db, getStrings: S };
+module.exports = { writeExcel, markDone, snooze, nextOccurrence, addInterval, getDb: () => db, getStrings: S };

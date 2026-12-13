@@ -97,7 +97,7 @@ $('task-form').addEventListener('submit', async (e) => {
     details: $('details').value.trim(),
     remindAt: remindAt.toISOString(),
     repeat: $('repeat').value,
-    priority: data.settings.priorityEnabled ? $('priority').value : 'normal',
+    priority: data.settings.priorityEnabled ? $('priority').value : null,
     fullscreen: $('fullscreen').checked,
   });
   flash($('form-msg'), editing ? T.saved : T.added);
